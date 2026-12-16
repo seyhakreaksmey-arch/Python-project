@@ -1,85 +1,121 @@
-# Open Python for WRR Data Project - Starter Template
+# Water Quality Monitoring and Analysis Using Python (Neckar River)
 
-This repository is a starter for the student project. It gives you a clean, reproducible Python setup for water resources research (WRR) analyses with geodata and GDAL - the same structure professionals use, scaled down to project size.
+University of Stuttgart — *Python Programming for Water Resources Engineering and Research*
 
-## Quick start
+This project builds on the `wrr` starter template to analyze freshwater quality along the **Neckar River (Baden-Württemberg, Germany)** across four core parameters (**pH**, **water temperature**, **turbidity**, and **dissolved oxygen**), classify samples using an educational threshold-based system, detect abnormal measurements, generate summary tables and figures, and map official monitoring stations using GeoPandas and GDAL/OSR.
 
-1. Install [Miniforge](https://conda-forge.org/download/) (gives you `mamba`; if you already use `conda`, that works too - just replace `mamba` with `conda` below).
-2. Clone this repository and **change into its folder** (the environment installs this project's own code, so the folder matters):
+> **Educational Scope Disclaimer**: Threshold classifications in this repository are designed for educational freshwater screening and are **not** official German *Oberflächengewässerverordnung* (OGewV) / EU Water Framework Directive (WFD) compliance certifications or drinking water standards.
+
+---
+
+## Quick Start
+
+1. Create and activate the reproducible environment from the repository root:
    ```bash
    mamba env create -f environment.yml
    mamba activate wrr-proj
    ```
-3. Enable the automatic code checks (one time only):
+   *(If you use `conda` instead of `mamba`, replace `mamba` with `conda`.)*
+
+2. Prepare the Neckar station metadata (`data/neckar_stations.csv`) and demonstration dataset (`data/neckar_water_quality_demo.csv`):
    ```bash
-   pre-commit install
+   python -m wrr.scripts.prepare_data
    ```
-4. Run the pipeline end-to-end to verify everything works:
+   - Optional live refresh of official LUBW NIZ station metadata:
+     ```bash
+     python -m wrr.scripts.prepare_data --fetch-live
+     ```
+   - Import a real CSV exported from LUBW UDO without changing any analysis code:
+     ```bash
+     python -m wrr.scripts.prepare_data --input-csv path/to/real_lubw_export.csv
+     python -m wrr.scripts.run_analysis --input-csv data/neckar_water_quality_real.csv
+     ```
+
+3. Run the full analysis, table export, figure generation, and GIS station map:
    ```bash
-   make all
+   python -m wrr.scripts.run_analysis
    ```
-   You should see a normal-depth result printed, a CSV in `results/`, and a figure in `figures/`.
+   On Linux/macOS (or Windows with GNU `make`), you can also use `make data`, `make build`, `make test`, `make test-all`, `make lint`, and `make fmt`.
 
-On Windows without `make`: run the commands inside the `Makefile` directly, e.g. `python -m wrr.scripts.run_analysis`.
+---
 
-## Repo structure
+## Repository Structure
 
-```
+```text
 .
-├── environment.yml        # the reproducible environment (conda-forge)
-├── Makefile               # one command per pipeline step
-├── pyproject.toml         # makes src/wrr an installable package
-├── ruff.toml              # code style rules (ruff lints AND formats)
-├── .pre-commit-config.yaml
-├── notebooks/             # your deliverables: project definition + results report
-├── src/wrr/               # your reusable functions live HERE, not in notebooks
-│   ├── standard_step.py   # 1D hydraulics (Manning, normal depth, GVF profile)
-│   ├── gdal_utils.py      # raster/geodata helpers (you complete these)
-│   └── scripts/           # pipeline entry points (prepare_data, run_analysis)
-├── tests/                 # example unit tests - copy the pattern for your code
-├── data/                  # not tracked; document sources in data/README.md
-├── gdal/                  # log of the exact GDAL commands you used and why
-├── prompts/               # your AI collaboration diary (mandatory)
-├── results/               # generated outputs (wiped by make clean)
-└── figures/               # generated figures (wiped by make clean)
+├── environment.yml              # Conda-forge environment (Python 3.14 + GDAL/GeoPandas)
+├── pyproject.toml               # Editable package configuration for src/wrr/
+├── Makefile                     # Pipeline commands (data, build, test, lint, fmt)
+├── ruff.toml                    # Ruff linting and formatting rules
+├── data/
+│   ├── README.md                # Official LUBW NIZ/UDO investigation, provenance & checksums
+│   ├── neckar_stations.csv      # Generated (untracked): 17 official LUBW Neckar stations
+│   └── neckar_water_quality_demo.csv  # Generated (untracked): 18 synthetic demo samples
+├── gdal/
+│   └── README.md                # Log of GDAL/OSR CRS transformations and GeoPackage output
+├── notebooks/
+│   ├── project-definition-TEMPLATE.ipynb  # Project definition, scope, and thresholds
+│   └── results-report.ipynb     # Narrative report calling src/wrr/ functions
+├── prompts/
+│   └── AI_DIARY_TEMPLATE.md     # Collaboration log of AI prompts, checks, and verification
+├── results/                     # Generated tables & GeoPackage (gitignored except .gitkeep)
+├── figures/                     # Generated plots & station map (gitignored except .gitkeep)
+├── src/wrr/
+│   ├── standard_step.py         # Preserved 1D open-channel hydraulics helpers
+│   ├── gdal_utils.py            # Preserved starter raster/profile helpers
+│   ├── water_quality.py         # CSV loading (English/German/LUBW), validation, stats, anomalies
+│   ├── classification.py        # Educational threshold classification (Good/Acceptable/Poor/Incomplete)
+│   ├── plotting.py              # Time series, classification breakdown, station comparison, profile
+│   ├── gis_stations.py          # GDAL/OSR reprojection (EPSG:4326 -> EPSG:25832), GeoPackage & map
+│   └── scripts/
+│       ├── prepare_data.py      # Prepares station metadata and demo/real water quality CSVs
+│       └── run_analysis.py      # End-to-end CLI pipeline writing results/ and figures/
+└── tests/
+    ├── test_standard_step.py    # Preserved hydraulics unit tests (light)
+    ├── test_gdal_utils.py       # Preserved raster sampling test (heavy)
+    ├── test_water_quality.py    # Unit tests for loading, thresholds, stats, anomalies (light)
+    └── test_gis_stations.py     # Unit tests for GDAL/OSR reprojection & GeoPackage export (heavy)
 ```
 
-The rule of thumb: **notebooks tell the story, `src/wrr/` does the work.** Write functions in `src/wrr/`, test them in `tests/`, and call them from notebooks and scripts. Because the environment installs the package in editable mode, `from wrr.standard_step import normal_depth_rectangular` works everywhere.
+---
 
-## Make targets
+## Educational Thresholds & Classification Logic
+
+| Parameter | Unit | Good | Acceptable | Poor | Invalid (`Incomplete`) |
+|---|---|---|---|---|---|
+| `ph` | `-` | `6.5 <= pH <= 8.5` | `6.0 <= pH < 6.5` or `8.5 < pH <= 9.0` | `pH < 6.0` or `pH > 9.0` | `< 0`, `> 14`, or missing |
+| `water_temp_c` | `°C` | `0.0 <= T <= 20.0` | `20.0 < T <= 25.0` | `T > 25.0` | `< 0`, `> 40`, or missing |
+| `turbidity_ntu` | `NTU / FNU` | `0.0 <= Turb <= 10.0` | `10.0 < Turb <= 25.0` | `Turb > 25.0` | `< 0`, `> 2000`, or missing |
+| `dissolved_oxygen_mg_l` | `mg/L` | `DO >= 7.0` | `5.0 <= DO < 7.0` | `0.0 <= DO < 5.0` | `< 0`, `> 25`, or missing |
+
+- **Overall Sample Classification**:
+  - **`Incomplete`**: Assigned if any of the four parameters is missing or physically invalid.
+  - **`Poor` / `Acceptable` / `Good`**: Worst-case rating across all four valid parameters (`Poor` > `Acceptable` > `Good`).
+
+---
+
+## Outputs Produced by `run_analysis.py`
+
+- **Tables (`results/`)**:
+  - `classified_samples.csv` — Per-parameter and overall classification for each sample.
+  - `parameter_summary.csv` — Valid sample counts, mean, standard deviation, min, median, and max.
+  - `station_summary.csv` — Per-station means and valid counts.
+  - `abnormal_measurements.csv` — Flagged missing values, invalid sensor faults, and statistical outliers (`|z| >= 2.0`).
+  - `summary_report.md` — Formatted Markdown overview of all tables.
+  - `neckar_stations.gpkg` — GeoPackage (`EPSG:25832`) containing `neckar_stations` and `neckar_corridor`.
+- **Figures (`figures/`)**:
+  - `water_quality_timeseries.png` — Multi-station time series with shaded threshold bands.
+  - `classification_summary.png` — Overall sample counts and parameter-level rating breakdown.
+  - `station_comparison.png` — Upstream-to-downstream station mean comparisons.
+  - `neckar_stations_map.png` — Metric GIS map (`EPSG:25832`) of all 17 LUBW Neckar stations linked to study metrics.
+
+---
+
+## Testing & Code Quality
 
 ```bash
-make data      # prepare/download input data (you implement this)
-make build     # run the analysis; writes results/ and figures/
-make test      # fast tests (no geodata needed)
-make test-all  # all tests, including those needing GDAL/rasterio
-make lint      # check code style without changing files
-make fmt       # auto-format your code
-make clean     # remove generated outputs
-make all       # data + build + test
+pytest -m "not heavy"        # Fast light tests (hydraulics + core water quality)
+pytest                       # All tests including GDAL/GeoPandas GIS checks
+ruff check .                 # Lint check
+ruff format --check .        # Format check
 ```
-
-## What you must customize
-
-1. Fill in `notebooks/project-definition-TEMPLATE.ipynb` with your site, flows, and parameters, and build your `notebooks/results-report.ipynb` on top of it.
-2. Replace the placeholder steps in `src/wrr/gdal_utils.py` and `src/wrr/scripts/` with your AOI (area of interest) and CRS.
-3. Fill `data/README.md` with your sources, licenses, CRS, and checksums.
-4. Add at least one test per function you write (see `tests/` for the pattern).
-5. Keep the AI diary in `prompts/AI_DIARY_TEMPLATE.md` up to date.
-
-## Working with AI assistants ("vibe coding" done right)
-
-You are encouraged to use LLM tools (Claude, ChatGPT, Copilot, ...) - that is how engineers work now. But **you remain the engineer**: the AI is a fast junior assistant, and you sign off on the result. Rules for this project:
-
-1. **Never commit code you cannot explain.** If the AI wrote it, ask it to walk you through the code line by line until you could rewrite it yourself.
-2. **Verify with hydraulics, not with vibes.** Check AI-generated formulas against a hand calculation, a textbook case, or a physical limit (e.g. Froude = 1 at critical depth) - then freeze that check as a unit test in `tests/`.
-3. **Give the AI context.** Paste the relevant function and the error message, state units and CRS explicitly. Vague prompts produce plausible-looking, wrong hydraulics.
-4. **Watch the units and the CRS.** These are the two classic failure modes of AI-generated geodata code - and exactly what you, not the AI, are trained to catch.
-5. **Log it in the AI diary** (`prompts/AI_DIARY_TEMPLATE.md`): what you asked, what you accepted or rejected, and how you verified it. Honest entries are part of the grade; "I didn't use AI" with AI-style code is not a good look.
-6. **Let the tools backstop you:** `make lint` and the pre-commit hooks catch many mechanical mistakes; `make test` catches the engineering ones - but only for things you wrote tests for.
-
-## Notes
-
-- Heavy geospatial libraries (GDAL, rasterio, geopandas; 1+ GB) are installed from conda-forge via `environment.yml` because pip installs of GDAL are unreliable. Always install/update them by editing `environment.yml` and running `mamba env update -f environment.yml`, not with ad-hoc `pip install`.
-- Generated files (`results/`, `figures/`, raw data) stay out of git; a pre-commit hook blocks accidental commits of large files.
-- Continuous integration (`.github/workflows/ci.yml`) runs the style checks and tests on every push - if it turns red, read the log; it tells you exactly what failed.
